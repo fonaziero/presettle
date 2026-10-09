@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class Pacs008ParserXxeTest {
 
-    @TempDir 
-    Path tempDir; // pasta temporária criada pelo JUnit
+    @TempDir
+    Path tempDir;
 
-    @Test 
+    @Test
     void rejectsExternalEntity() throws Exception {
         String marker = "XXE-MARKER-" + UUID.randomUUID();
         Path secret = tempDir.resolve("secret.txt");
