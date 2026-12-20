@@ -1,0 +1,7 @@
+# Demo profile, used by compose.yaml. Never use these settings outside a local demo.
+presettle:
+  dashboard:
+    analysts:
+      # Demo login: analyst / analyst
+      - username: analyst
+        password: "{bcrypt}$2a$10$fI/H7vgIPp1x9gpGCbJO7.EbyNmgh4x.DVQr6o.MJom6RAvUmW9fO"
