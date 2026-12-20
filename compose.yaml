@@ -19,6 +19,8 @@ services:
   app:
     build: ./backend
     environment:
+      # Demo profile: synthetic traffic simulator and an analyst/analyst dashboard login.
+      SPRING_PROFILES_ACTIVE: demo
       PRESETTLE_DB_URL: jdbc:postgresql://db:5432/presettle
       PRESETTLE_DB_USERNAME: presettle
       PRESETTLE_DB_PASSWORD: presettle
