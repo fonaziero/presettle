@@ -1,6 +1,11 @@
 spring:
   application:
     name: presettle
+  config:
+    # Fraud rules (ADR 0003): built-in defaults, overridden by the adopter's file if present.
+    import:
+      - classpath:rules.yml
+      - optional:file:${PRESETTLE_RULES_FILE:config/rules.yml}
   datasource:
     # Defaults match compose.yaml (demo credentials only); override with environment variables.
     url: ${PRESETTLE_DB_URL:jdbc:postgresql://localhost:5432/presettle}

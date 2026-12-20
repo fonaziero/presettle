@@ -1,0 +1,32 @@
+# Default fraud rules (ADR 0003), tuned for the demo.
+#
+# To use your own rules, write them in a file and point PRESETTLE_RULES_FILE at it (default:
+# config/rules.yml next to where the app runs). Values in that file override these; to turn a rule
+# off, set its "enabled: false". Rules are read at startup, so restart after a change.
+#
+# Every rule has an action: REVIEW (hold for an analyst) or BLOCK. The screening decision is the most
+# severe action among the rules that fire, or ALLOW if none fires.
+# Amounts are compared as sent, in the payment's currency: v1 assumes a single currency.
+# Accounts are written as <agent>/<account>, e.g. USABA:500000001/100200300.
+presettle:
+  rules:
+    # Debtor or creditor account exactly matches an entry.
+    deny-list:
+      action: BLOCK
+      accounts:
+        - USABA:500000099/990000001   # synthetic mule account used by the simulator
+    # Amount above the threshold.
+    amount-limit:
+      threshold: 10000.00
+      action: REVIEW
+    # First payment from the debtor account to the creditor account, at or above min-amount.
+    new-payee:
+      min-amount: 1000.00
+      action: REVIEW
+    # More than max-count payments, or more than max-amount in total, from the debtor account within
+    # the window (this payment included). Either limit may be left out.
+    velocity:
+      window: 10m
+      max-count: 5
+      max-amount: 25000.00
+      action: REVIEW
