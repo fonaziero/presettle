@@ -3,6 +3,7 @@ package io.github.fonaziero.presettle.ingestion;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.util.List;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.ParserConfigurationException;
@@ -17,7 +18,18 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.XMLReader;
 
+import io.github.fonaziero.presettle.ingestion.pacs008.AccountIdentification4Choice;
+import io.github.fonaziero.presettle.ingestion.pacs008.BranchAndFinancialInstitutionIdentification6;
+import io.github.fonaziero.presettle.ingestion.pacs008.CashAccount38;
+import io.github.fonaziero.presettle.ingestion.pacs008.ClearingSystemIdentification2Choice;
+import io.github.fonaziero.presettle.ingestion.pacs008.ClearingSystemMemberIdentification2;
+import io.github.fonaziero.presettle.ingestion.pacs008.CreditTransferTransaction39;
 import io.github.fonaziero.presettle.ingestion.pacs008.Document;
+import io.github.fonaziero.presettle.ingestion.pacs008.FIToFICustomerCreditTransferV08;
+import io.github.fonaziero.presettle.ingestion.pacs008.FinancialInstitutionIdentification18;
+import io.github.fonaziero.presettle.ingestion.pacs008.GroupHeader93;
+import io.github.fonaziero.presettle.rules.Account;
+import io.github.fonaziero.presettle.rules.Payment;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
@@ -48,10 +60,70 @@ public class Pacs008Parser {
         }
     }
 
-    public ParsedPayment parse(InputStream xml) {
-        Document document = unmarshal(xml);
-        var transaction = document.getFIToFICstmrCdtTrf().getCdtTrfTxInf().getFirst();
-        return new ParsedPayment(transaction.getDbtr().getNm());
+    /**
+     * Parses and validates one message.
+     *
+     * @throws InvalidMessageException if the message is not well-formed, violates the schema, or
+     *                                 cannot be screened (see {@link #toPayment})
+     */
+    public Payment parse(InputStream xml) {
+        return toPayment(unmarshal(xml).getFIToFICstmrCdtTrf());
+    }
+
+    /**
+     * Converts the generated model into the domain object, enforcing what the rules need beyond the
+     * schema: exactly one transaction (so no transaction escapes screening) and both accounts.
+     */
+    private static Payment toPayment(FIToFICustomerCreditTransferV08 message) {
+        GroupHeader93 header = message.getGrpHdr();
+        List<CreditTransferTransaction39> transactions = message.getCdtTrfTxInf();
+        if (transactions.size() != 1 || !"1".equals(header.getNbOfTxs())) {
+            throw new InvalidMessageException(
+                    "Presettle screens one credit transfer per message, but this message has %d (NbOfTxs %s)"
+                            .formatted(transactions.size(), header.getNbOfTxs()));
+        }
+        CreditTransferTransaction39 transaction = transactions.getFirst();
+        return new Payment(
+                header.getMsgId(),
+                transaction.getPmtId().getEndToEndId(),
+                transaction.getIntrBkSttlmAmt().getValue(),
+                transaction.getIntrBkSttlmAmt().getCcy(),
+                transaction.getDbtr().getNm(),
+                account("DbtrAcct", transaction.getDbtrAcct(), "DbtrAgt", transaction.getDbtrAgt()),
+                transaction.getCdtr().getNm(),
+                account("CdtrAcct", transaction.getCdtrAcct(), "CdtrAgt", transaction.getCdtrAgt()));
+    }
+
+    private static Account account(String accountElement, CashAccount38 account,
+            String agentElement, BranchAndFinancialInstitutionIdentification6 agent) {
+        if (account == null) {
+            throw new InvalidMessageException(accountElement + " is required for screening");
+        }
+        AccountIdentification4Choice id = account.getId();
+        String accountId = id.getIBAN() != null ? id.getIBAN() : id.getOthr().getId();
+        return new Account(agentId(agentElement, agent.getFinInstnId()), accountId);
+    }
+
+    /** Normalizes an agent identifier, prefixed with its scheme so different schemes never collide. */
+    private static String agentId(String element, FinancialInstitutionIdentification18 institution) {
+        if (institution.getClrSysMmbId() != null) {
+            ClearingSystemMemberIdentification2 member = institution.getClrSysMmbId();
+            ClearingSystemIdentification2Choice system = member.getClrSysId();
+            String scheme = system == null ? "CLRSYS"
+                    : system.getCd() != null ? system.getCd() : system.getPrtry();
+            return scheme + ":" + member.getMmbId();
+        }
+        if (institution.getBICFI() != null) {
+            return "BIC:" + institution.getBICFI();
+        }
+        if (institution.getLEI() != null) {
+            return "LEI:" + institution.getLEI();
+        }
+        if (institution.getOthr() != null) {
+            return "OTHR:" + institution.getOthr().getId();
+        }
+        throw new InvalidMessageException(
+                element + " must identify the institution by clearing system member id, BIC, LEI or other id");
     }
 
     private Document unmarshal(InputStream xml) {
