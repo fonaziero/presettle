@@ -25,9 +25,27 @@ jobs:
       # Testcontainers uses the Docker engine available on GitHub-hosted runners
       - run: ./mvnw -B verify
 
+  frontend:
+    name: Dashboard build and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng build
+      - run: npx ng test --watch=false
+
   docker-image:
     name: Docker image build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: docker build --tag presettle:ci backend
+      - run: docker build --tag presettle-dashboard:ci frontend

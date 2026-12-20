@@ -1,0 +1,14 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar a { color: var(--text); text-decoration: none; padding: 0.25rem 0; }
+.topbar a.active { border-bottom: 2px solid var(--accent); }
+.brand { color: var(--accent); }
+.spacer { flex: 1; }
+.content { padding: 1.5rem; max-width: 80rem; margin: 0 auto; }
+.disclaimer { text-align: center; padding: 1rem; font-size: 0.8rem; }

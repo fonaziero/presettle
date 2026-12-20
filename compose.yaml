@@ -18,6 +18,10 @@ services:
 
   app:
     build: ./backend
+    # Optional: screening API keys (see README). .env is git-ignored; never commit keys or hashes of real ones.
+    env_file:
+      - path: .env
+        required: false
     environment:
       # Demo profile: synthetic traffic simulator and an analyst/analyst dashboard login.
       SPRING_PROFILES_ACTIVE: demo
@@ -29,6 +33,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  dashboard:
+    build: ./frontend
+    ports:
+      - "4200:8080"
+    depends_on:
+      - app
 
 volumes:
   db-data:

@@ -7,8 +7,9 @@ Instant payments settle in seconds and are hard to recover afterwards, so fraud 
 **before** settlement. Presettle screens ISO 20022 `pacs.008` credit transfers against configurable
 rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for the payments held for review.
 
-> **Status: early development.** Nothing is usable yet. See the [v1 scope](docs/SCOPE.md) for what is
-> coming and the [architecture decisions](docs/adr/) for how it is built.
+> **Status: early development.** The screening API, the rules, the analyst dashboard and the demo
+> simulator work; the benchmark and adoption docs are still to come. See the [v1 scope](docs/SCOPE.md)
+> and the [architecture decisions](docs/adr/).
 
 ## Disclaimers
 - **FedNow-oriented, not certified.** FedNow's own ISO 20022 specifications are available only to
@@ -19,21 +20,52 @@ rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for th
 - **Synthetic data only.** Never load real customer data into the demo.
 
 ## Running locally
-Requirements: Docker. To build without Docker, Java 25.
+Requirements: Docker. To build without Docker, Java 25 and Node.js 24.
 
 ```sh
 docker compose up --build
 ```
 
-- Health check: http://localhost:8080/actuator/health
-- API docs (Swagger UI): http://localhost:8080/swagger-ui.html
+The demo starts a simulator that sends synthetic payments every few seconds, including fraud scenarios
+(velocity burst, deny-listed mule account, large payment to a new payee).
 
+- Analyst dashboard: http://localhost:4200, log in as `analyst` / `analyst` (demo only)
+- API docs (Swagger UI): http://localhost:8080/swagger-ui.html
+- Health check: http://localhost:8080/actuator/health
+
+### Calling the screening API
+`POST /v1/screenings` needs an API key ([ADR 0009](docs/adr/0009-screening-api-authentication-with-api-keys.md)).
+Generate one, then give Presettle only its hash through a `.env` file next to `compose.yaml`:
+
+```sh
+./scripts/generate-api-key.sh          # prints the key (keep it secret) and its hash
+cat > .env <<'ENV'
+PRESETTLE_SCREENINGAPI_KEYS_0_CLIENTID=my-payment-system
+PRESETTLE_SCREENINGAPI_KEYS_0_SHA256=<hash>
+ENV
+docker compose up -d app
+
+curl -s http://localhost:8080/v1/screenings \
+  -H 'Content-Type: application/xml' -H "X-API-Key: $PRESETTLE_API_KEY" \
+  --data-binary @backend/src/test/resources/pacs008/valid.xml
+```
+
+The response is the decision (`ALLOW`, `REVIEW` or `BLOCK`) and the rules that fired. The key is a
+bearer secret: outside a local demo, serve the API only over TLS (e.g. behind a reverse proxy).
+
+### Rules
+The default rules are in [rules.yml](backend/src/main/resources/rules.yml). To change them, write your own
+file and point `PRESETTLE_RULES_FILE` at it; rules are read at startup.
+
+### Development
 Backend build and tests (needs Docker for Testcontainers):
 
 ```sh
 cd backend
 ./mvnw verify
 ```
+
+Dashboard: see [frontend/README.md](frontend/README.md).
 
 ## License
 [Apache License 2.0](LICENSE)

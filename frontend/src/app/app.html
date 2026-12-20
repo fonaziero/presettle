@@ -1,0 +1,16 @@
+@if (session.loggedIn()) {
+  <nav class="topbar">
+    <strong class="brand">Presettle</strong>
+    <a routerLink="/queue" routerLinkActive="active">Queue</a>
+    <a routerLink="/history" routerLinkActive="active">History</a>
+    <span class="spacer"></span>
+    <span class="muted">{{ session.username() }}</span>
+    <button type="button" (click)="logout()">Sign out</button>
+  </nav>
+}
+<main class="content">
+  <router-outlet />
+</main>
+<footer class="disclaimer muted">
+  Decision support, not compliance. Synthetic data only. Not certified for FedNow.
+</footer>
