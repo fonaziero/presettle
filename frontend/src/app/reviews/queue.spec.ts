@@ -56,6 +56,22 @@ describe('Queue', () => {
     fixture.destroy();
   });
 
+  it('names the review table and scopes its column headers', () => {
+    const list = vi.fn().mockReturnValue(of(page));
+    const { fixture } = render(list);
+
+    vi.advanceTimersByTime(0);
+    fixture.detectChanges();
+    const table = (fixture.nativeElement as HTMLElement).querySelector('table');
+    expect(table?.caption?.textContent?.trim()).toBe('Review cases');
+    const headers = Array.from(table?.querySelectorAll('thead th') ?? []);
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      'Screened', 'Amount', 'Debtor', 'Creditor', 'Rules', 'Status',
+    ]);
+    expect(headers.every((header) => header.getAttribute('scope') === 'col')).toBe(true);
+    fixture.destroy();
+  });
+
   it('keeps refreshing after a failed request', () => {
     const list = vi
       .fn()
