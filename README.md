@@ -11,9 +11,9 @@ rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for th
 
 ![The analyst dashboard: a held payment is reviewed and approved](site/demo.gif)
 
-> **Status: v1 feature-complete, not yet released.** The screening API, the rules, the analyst
-> dashboard and the demo simulator work. See the [v1 scope](docs/SCOPE.md), the
-> [architecture overview](docs/architecture.md) and the [architecture decisions](docs/adr/).
+> **Status: v1.0.0 released.** The screening API, the rules, the analyst dashboard and the demo
+> simulator work. See the [v1 scope](docs/SCOPE.md), the [architecture overview](docs/architecture.md),
+> the [architecture decisions](docs/adr/) and the [changelog](CHANGELOG.md).
 
 ## Disclaimers
 - **FedNow-oriented, not certified.** FedNow's own ISO 20022 specifications are available only to
