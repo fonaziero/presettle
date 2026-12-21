@@ -11,14 +11,15 @@ import { RuleLabelPipe } from './rule-label.pipe';
   imports: [CurrencyPipe, DatePipe, RouterLink, RuleLabelPipe],
   template: `
     <table>
+      <caption class="visually-hidden">Review cases</caption>
       <thead>
         <tr>
-          <th>Screened</th>
-          <th class="number">Amount</th>
-          <th>Debtor</th>
-          <th>Creditor</th>
-          <th>Rules</th>
-          <th>Status</th>
+          <th scope="col">Screened</th>
+          <th scope="col" class="number">Amount</th>
+          <th scope="col">Debtor</th>
+          <th scope="col">Creditor</th>
+          <th scope="col">Rules</th>
+          <th scope="col">Status</th>
         </tr>
       </thead>
       <tbody>
