@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presettle: pre-settlement fraud screening for instant payments</title>
+  <meta name="description" content="Open-source pre-settlement fraud screening for ISO 20022 pacs.008 instant payments, built for credit unions and community banks. Java 25, Spring Boot 4, PostgreSQL, Angular.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Presettle: pre-settlement fraud screening for instant payments">
+  <meta property="og:description" content="Screens ISO 20022 pacs.008 payments before they settle and holds the risky ones for an analyst. Open source, Apache 2.0.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <nav class="nav" aria-label="Sections">
+      <a class="logo" href="#main">presettle<span>_</span></a>
+      <div class="nav-links">
+        <a href="#problem">Problem</a>
+        <a href="#how">How it works</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#decisions">Decisions</a>
+        <a href="#quality">Quality</a>
+        <a href="#roadmap">Roadmap</a>
+      </div>
+      <a class="nav-cta" href="https://github.com/fonaziero/presettle">GitHub →</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="badges">
+        <span class="badge badge-acc">open source · Apache 2.0</span>
+        <span class="badge">v1 feature-complete</span>
+        <span class="badge">ISO 20022 pacs.008</span>
+      </div>
+      <h1>Stop fraud <em>before</em> an instant payment settles.</h1>
+      <p class="lead">
+        Presettle screens ISO 20022 <code>pacs.008</code> credit transfers against configurable fraud rules
+        and answers <strong>ALLOW</strong>, <strong>REVIEW</strong> or <strong>BLOCK</strong> in milliseconds,
+        before the money moves. Payments held for review land in an analyst dashboard. It is built for the
+        institutions that need it most and can afford it least: credit unions and community banks adopting
+        instant payment rails such as the US FedNow Service.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-acc" href="https://github.com/fonaziero/presettle">View the code</a>
+        <a class="btn" href="#try">Run the demo in one command</a>
+      </div>
+
+      <dl class="stats">
+        <div><dt>p99 latency at 500 screenings/s</dt><dd>18.5 ms</dd></div>
+        <div><dt>failed requests of 111,004 benchmarked</dt><dd>0</dd></div>
+        <div><dt>architecture decision records</dt><dd>11</dd></div>
+        <div><dt>to a running demo</dt><dd>1 command</dd></div>
+      </dl>
+    </section>
+
+    <!-- Problem -->
+    <section id="problem" class="section">
+      <p class="eyebrow">01 / the problem</p>
+      <h2>Instant payments leave no time to fix a mistake</h2>
+      <div class="cols">
+        <div>
+          <p>
+            With card payments or ACH, a bank has hours or days to notice fraud and pull the money back. Instant
+            payment rails settle in <strong>seconds</strong>, around the clock, and settlement is final. Once a
+            scammer's account receives the funds, they are usually gone.
+          </p>
+          <p>
+            That moves fraud prevention to a single moment: <strong>after the customer presses send and before
+            the payment settles</strong>. The check has to be fast enough to sit in the payment path, and
+            reliable enough that it never lets a payment through because two requests raced each other.
+          </p>
+        </div>
+        <div>
+          <p>
+            Large banks buy fraud platforms and staff fraud teams. A credit union with a few thousand members
+            usually cannot, yet it faces the same scams: account takeover, authorized push payment fraud and
+            money-mule accounts.
+          </p>
+          <p>
+            Presettle is a small, open, self-hosted answer: a focused screening service a small institution can
+            run, read and adapt, with rules written in a YAML file instead of a black box.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="section">
+      <p class="eyebrow">02 / how it works</p>
+      <h2>One request, one decision, every reason recorded</h2>
+
+      <ol class="flow" aria-label="Life of a payment">
+        <li><span class="flow-n">1</span><strong>Payment system sends</strong> the <code>pacs.008</code> XML to <code>POST /v1/screenings</code> with an API key.</li>
+        <li><span class="flow-n">2</span><strong>Validation:</strong> the message is checked against the official XSD; anything malformed is rejected with a 400 and the reason.</li>
+        <li><span class="flow-n">3</span><strong>Rules run</strong> against the payment and the debtor account's history, inside one database transaction.</li>
+        <li><span class="flow-n">4</span><strong>Decision:</strong> the most severe action among the rules that fired, or ALLOW if none did.</li>
+        <li><span class="flow-n">5</span><strong>Review:</strong> REVIEW payments open a case; an analyst approves or rejects it with a note, and every step is audited.</li>
+      </ol>
+
+      <div class="cols cols-wide cols-rules">
+        <div>
+          <h3>The rules</h3>
+          <p class="muted">Each rule has its threshold and its action (REVIEW or BLOCK) in a YAML file. The values below are the demo defaults.</p>
+          <table class="table">
+            <thead><tr><th>Rule</th><th>Fires when</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><code>DENY_LIST</code></td><td>Debtor or creditor account is on the deny list (e.g. a known mule account)</td><td><span class="pill pill-block">BLOCK</span></td></tr>
+              <tr><td><code>AMOUNT_LIMIT</code></td><td>Amount above 10,000</td><td><span class="pill pill-review">REVIEW</span></td></tr>
+              <tr><td><code>NEW_PAYEE</code></td><td>First payment ever to this creditor, of 1,000 or more</td><td><span class="pill pill-review">REVIEW</span></td></tr>
+              <tr><td><code>VELOCITY</code></td><td>More than 5 payments, or more than 25,000 in total, from one account in 10 minutes</td><td><span class="pill pill-review">REVIEW</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>What the payment system gets back</h3>
+          <p class="muted">A 15,000 USD payment to someone the customer has never paid:</p>
+<pre class="code"><code>HTTP/1.1 200 OK
+{
+  "screeningId": "c027827e-…",
+  "decision": "<span class="tok-review">REVIEW</span>",
+  "ruleHits": [
+    { "rule": "AMOUNT_LIMIT", "action": "REVIEW",
+      "reason": "Amount 15000 USD exceeds the limit of 10000 USD" },
+    { "rule": "NEW_PAYEE", "action": "REVIEW",
+      "reason": "First payment from this debtor account to creditor account USABA:500000003/…" }
+  ],
+  "screenedAt": "2026-12-21T01:56:59.190461Z"
+}</code></pre>
+          <p class="muted">The reasons are written for a human: the analyst sees the same text in the dashboard.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="section">
+      <p class="eyebrow">03 / architecture</p>
+      <h2>A modular monolith with strict boundaries</h2>
+      <p class="intro">
+        One Spring Boot application, one PostgreSQL database and an Angular dashboard behind nginx. Small
+        institutions run few servers, so Presettle is a single deployable, but its inside is split into modules
+        that cannot reach into each other. Spring Modulith verifies the boundaries in the test suite, so a
+        shortcut breaks the build.
+      </p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 960 430" role="img" aria-labelledby="arch-title arch-desc">
+          <title id="arch-title">Presettle components</title>
+          <desc id="arch-desc">A payment system calls the ingestion module, which calls the rules module. Rules publishes an event to the review module. The analyst uses the dashboard, which calls the review module through nginx. Rules and review each own their tables in PostgreSQL. The demo simulator submits synthetic payments through ingestion.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" class="arrowhead"/>
+            </marker>
+          </defs>
+
+          <!-- external actors -->
+          <rect class="node node-ext" x="16" y="70" width="180" height="70" rx="10"/>
+          <text class="t-title" x="106" y="100" text-anchor="middle">Payment system</text>
+          <text class="t-sub" x="106" y="120" text-anchor="middle">core / payment hub</text>
+
+          <rect class="node node-ext" x="16" y="330" width="180" height="70" rx="10"/>
+          <text class="t-title" x="106" y="360" text-anchor="middle">Fraud analyst</text>
+          <text class="t-sub" x="106" y="380" text-anchor="middle">browser</text>
+
+          <!-- app boundary -->
+          <rect class="boundary" x="236" y="20" width="480" height="280" rx="14"/>
+          <text class="t-boundary" x="254" y="44">Presettle app · Spring Boot 4 · Java 25</text>
+
+          <rect class="node" x="262" y="64" width="190" height="86" rx="10"/>
+          <text class="t-title" x="357" y="92" text-anchor="middle">ingestion</text>
+          <text class="t-sub" x="357" y="112" text-anchor="middle">POST /v1/screenings</text>
+          <text class="t-sub" x="357" y="130" text-anchor="middle">XSD validation · API keys</text>
+
+          <rect class="node node-core" x="502" y="64" width="190" height="86" rx="10"/>
+          <text class="t-title" x="597" y="92" text-anchor="middle">rules</text>
+          <text class="t-sub" x="597" y="112" text-anchor="middle">rule engine · decision</text>
+          <text class="t-sub" x="597" y="130" text-anchor="middle">screening transaction</text>
+
+          <rect class="node node-dashed" x="262" y="196" width="190" height="80" rx="10"/>
+          <text class="t-title" x="357" y="226" text-anchor="middle">simulator</text>
+          <text class="t-sub" x="357" y="246" text-anchor="middle">synthetic traffic (demo)</text>
+
+          <rect class="node" x="502" y="196" width="190" height="80" rx="10"/>
+          <text class="t-title" x="597" y="226" text-anchor="middle">review</text>
+          <text class="t-sub" x="597" y="246" text-anchor="middle">cases · decisions · audit</text>
+
+          <!-- dashboard -->
+          <rect class="node" x="262" y="330" width="190" height="70" rx="10"/>
+          <text class="t-title" x="357" y="360" text-anchor="middle">Dashboard</text>
+          <text class="t-sub" x="357" y="380" text-anchor="middle">Angular · nginx</text>
+
+          <!-- database -->
+          <path class="node node-db" d="M770 110 a80 18 0 0 1 160 0 v170 a80 18 0 0 1 -160 0 z"/>
+          <ellipse class="node-db-top" cx="850" cy="110" rx="80" ry="18"/>
+          <text class="t-title" x="850" y="160" text-anchor="middle">PostgreSQL</text>
+          <text class="t-sub" x="850" y="184" text-anchor="middle">screenings</text>
+          <text class="t-sub" x="850" y="202" text-anchor="middle">rule_hits</text>
+          <text class="t-sub" x="850" y="220" text-anchor="middle">review_cases</text>
+          <text class="t-sub" x="850" y="238" text-anchor="middle">audit_events</text>
+          <text class="t-sub" x="850" y="264" text-anchor="middle">Flyway migrations</text>
+
+          <!-- arrows -->
+          <line class="edge" x1="196" y1="105" x2="258" y2="105" marker-end="url(#arrow)"/>
+          <text class="t-edge" x="106" y="162" text-anchor="middle">pacs.008 + X-API-Key</text>
+          <line class="edge" x1="452" y1="107" x2="498" y2="107" marker-end="url(#arrow)"/>
+          <line class="edge" x1="357" y1="196" x2="357" y2="154" marker-end="url(#arrow)"/>
+          <line class="edge edge-acc" x1="597" y1="150" x2="597" y2="192" marker-end="url(#arrow)"/>
+          <text class="t-edge t-edge-acc" x="606" y="178">ScreeningCompleted</text>
+          <line class="edge" x1="196" y1="365" x2="258" y2="365" marker-end="url(#arrow)"/>
+          <path class="edge" d="M452 365 H597 V280" fill="none" marker-end="url(#arrow)"/>
+          <text class="t-edge" x="462" y="388">/api · session + CSRF</text>
+          <line class="edge" x1="692" y1="107" x2="766" y2="140" marker-end="url(#arrow)"/>
+          <line class="edge" x1="692" y1="236" x2="766" y2="236" marker-end="url(#arrow)"/>
+        </svg>
+        <figcaption>Each module owns its tables and talks to the others only through public types and events. <code>rules</code> is the core and depends on nothing.</figcaption>
+      </figure>
+
+      <div class="cards">
+        <article class="card">
+          <h3><code>ingestion</code></h3>
+          <p>The inbound adapter. Authenticates the caller, bounds the body to 1 MiB, rejects any DOCTYPE (XXE),
+            validates against the <code>pacs.008.001.08</code> XSD with JAXB classes generated from it, and maps the
+            message to a domain <code>Payment</code>.</p>
+        </article>
+        <article class="card">
+          <h3><code>rules</code></h3>
+          <p>The core. Owns the domain types, the rule engine and the screening transaction. Locks the debtor
+            account, reads its history, evaluates the rules, stores the screening and publishes
+            <code>ScreeningCompleted</code>.</p>
+        </article>
+        <article class="card">
+          <h3><code>review</code></h3>
+          <p>Reacts to screenings. Opens a case for each REVIEW, serves the dashboard API, handles analyst login,
+            and records every decision in an append-only audit trail. Never reads the <code>rules</code> tables.</p>
+        </article>
+        <article class="card">
+          <h3><code>simulator</code></h3>
+          <p>Demo only. Generates realistic synthetic traffic for 200 customers, with three fraud scenarios
+            mixed in: velocity bursts, a deny-listed mule account and large payments to new payees.</p>
+        </article>
+      </div>
+
+      <h3 class="sub">The screening transaction, step by step</h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 960 560" role="img" aria-labelledby="seq-title seq-desc">
+          <title id="seq-title">Sequence of one screening</title>
+          <desc id="seq-desc">The payment system posts the message. Ingestion checks the API key and validates the XML, then calls rules. Rules begins a transaction, takes an advisory lock on the debtor account, runs the history queries, evaluates the rules, inserts the screening, and publishes an event that review handles in the same transaction by inserting a case. Rules commits, releasing the lock, and ingestion returns the decision.</desc>
+          <g class="lanes">
+            <text class="t-title" x="90" y="30" text-anchor="middle">Payment system</text>
+            <text class="t-title" x="290" y="30" text-anchor="middle">ingestion</text>
+            <text class="t-title" x="490" y="30" text-anchor="middle">rules</text>
+            <text class="t-title" x="680" y="30" text-anchor="middle">review</text>
+            <text class="t-title" x="870" y="30" text-anchor="middle">PostgreSQL</text>
+            <line class="lifeline" x1="90" y1="44" x2="90" y2="545"/>
+            <line class="lifeline" x1="290" y1="44" x2="290" y2="545"/>
+            <line class="lifeline" x1="490" y1="44" x2="490" y2="545"/>
+            <line class="lifeline" x1="680" y1="44" x2="680" y2="545"/>
+            <line class="lifeline" x1="870" y1="44" x2="870" y2="545"/>
+          </g>
+          <!-- transaction band -->
+          <rect class="tx" x="470" y="168" width="420" height="330" rx="8"/>
+          <text class="t-tx" x="880" y="186" text-anchor="end">one database transaction</text>
+
+          <g class="msgs">
+            <line class="edge" x1="90" y1="70" x2="286" y2="70" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="100" y="62">POST /v1/screenings</text>
+
+            <path class="edge" d="M290 100 h40 v20 h-36" fill="none" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="340" y="114">API key hash, constant time</text>
+
+            <path class="edge" d="M290 136 h40 v20 h-36" fill="none" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="340" y="150">XSD validation → Payment</text>
+
+            <line class="edge" x1="290" y1="200" x2="486" y2="200" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="300" y="192">screen(payment)</text>
+
+            <line class="edge edge-acc" x1="490" y1="232" x2="866" y2="232" marker-end="url(#arrow)"/>
+            <text class="t-msg t-msg-acc" x="500" y="224">pg_advisory_xact_lock(debtor account)</text>
+
+            <line class="edge" x1="490" y1="270" x2="866" y2="270" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="500" y="262">history: velocity, new payee (indexed)</text>
+
+            <path class="edge" d="M490 296 h40 v20 h-36" fill="none" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="540" y="310">evaluate rules → most severe action</text>
+
+            <line class="edge" x1="490" y1="348" x2="866" y2="348" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="500" y="340">insert screening + rule hits</text>
+
+            <line class="edge" x1="490" y1="386" x2="676" y2="386" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="500" y="378">ScreeningCompleted</text>
+
+            <line class="edge" x1="680" y1="424" x2="866" y2="424" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="690" y="416">if REVIEW: case + audit</text>
+
+            <line class="edge edge-acc" x1="490" y1="470" x2="866" y2="470" marker-end="url(#arrow)"/>
+            <text class="t-msg t-msg-acc" x="500" y="462">commit (releases the lock)</text>
+
+            <line class="edge edge-ret" x1="290" y1="522" x2="94" y2="522" marker-end="url(#arrow)"/>
+            <text class="t-msg" x="100" y="514">200 { decision, ruleHits }</text>
+          </g>
+        </svg>
+        <figcaption>The decision is returned only after it is committed: the payment system never acts on a decision that was not recorded.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Decisions -->
+    <section id="decisions" class="section">
+      <p class="eyebrow">04 / engineering decisions</p>
+      <h2>The interesting parts</h2>
+      <p class="intro">Every significant choice is written down as an Architecture Decision Record, with the
+        alternatives considered and the consequences accepted. A few of them:</p>
+
+      <article class="deep">
+        <div class="deep-text">
+          <span class="card-tag">ADR 0004 · concurrency</span>
+          <h3>The velocity rule cannot be beaten by sending payments at the same time</h3>
+          <p>
+            "More than 5 payments in 10 minutes" sounds simple. But if a fraudster fires 20 payments in parallel,
+            each request counts the history <em>before</em> the others commit, sees fewer than 5, and all 20 pass.
+            That is a classic check-then-act race, and in an irrevocable payment system it is a real loss.
+          </p>
+          <p>
+            Presettle takes a PostgreSQL transaction-scoped advisory lock on the debtor account
+            (<code>pg_advisory_xact_lock</code>) before reading the clock and the history. Payments from the same
+            account are screened one after another; payments from different accounts never wait for each other.
+            No Redis, no extra infrastructure: the lock is released automatically at commit or rollback.
+          </p>
+          <p>
+            An integration test fires 20 parallel screenings at a limit of 5 and expects exactly 5 ALLOW and
+            15 REVIEW. To prove the test can fail, it was run with the lock removed: it caught the race
+            (6 ALLOW).
+          </p>
+        </div>
+        <div class="race" aria-label="Without and with the lock">
+          <div class="race-col">
+            <p class="race-h race-bad">Without the lock</p>
+            <ol>
+              <li><span>A</span> counts history: 4</li>
+              <li><span>B</span> counts history: 4</li>
+              <li><span>A</span> 5th payment → ALLOW</li>
+              <li><span>B</span> 6th payment → <strong class="bad">ALLOW</strong></li>
+            </ol>
+          </div>
+          <div class="race-col">
+            <p class="race-h race-good">With the lock</p>
+            <ol>
+              <li><span>A</span> locks account, counts: 4</li>
+              <li><span>B</span> waits for the lock…</li>
+              <li><span>A</span> 5th payment → ALLOW, commit</li>
+              <li><span>B</span> counts: 5 → <strong class="good">REVIEW</strong></li>
+            </ol>
+          </div>
+        </div>
+      </article>
+
+      <div class="cards cards-3">
+        <article class="card">
+          <span class="card-tag">ADR 0005 · 0011</span>
+          <h3>Modular monolith, not microservices</h3>
+          <p>A small institution should not need Kubernetes to stop fraud. Modules give the separation;
+            one deployable keeps operations simple. The review case is written by an event listener in the
+            same transaction as the screening, so a held payment can never go missing from the queue.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">ADR 0010</span>
+          <h3>Parse with the official XSD</h3>
+          <p>JAXB classes are generated from the public <code>pacs.008.001.08</code> schema at build time, and
+            every message is validated before mapping. Malformed input never reaches the rules, and DTDs are
+            refused outright to rule out XML external entity attacks.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">ADR 0003</span>
+          <h3>Rules in YAML, not code</h3>
+          <p>A fraud analyst should be able to read and change a threshold without a Java developer.
+            Rules are plain configuration, validated at startup with clear error messages, and overridable
+            with one environment variable.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">ADR 0008</span>
+          <h3>SQL you can read</h3>
+          <p>Data access uses Spring's <code>JdbcClient</code> with handwritten SQL instead of an ORM. The
+            queries that run under the lock are short, indexed and visible, which matters when every
+            millisecond is spent while an account is locked.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">ADR 0009</span>
+          <h3>API keys stored as hashes</h3>
+          <p>Keys are 256-bit random secrets. Presettle stores only their SHA-256 hash and compares in constant
+            time against every configured key, so neither a leaked config nor response timing reveals a key.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">ADR 0006</span>
+          <h3>A dashboard that is boring to attack</h3>
+          <p>Session cookie with Spring Security's single-page-app CSRF protection, nginx with a strict Content
+            Security Policy and security headers, and containers that run as non-root users.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="section">
+      <p class="eyebrow">05 / analyst dashboard</p>
+      <h2>Where a human makes the call</h2>
+      <div class="cols">
+        <div>
+          <p>
+            Rules decide most payments automatically. The ones in REVIEW wait for an analyst, oldest first. The
+            dashboard is an Angular 22 app (standalone components, signals, zoneless change detection) that
+            refreshes the queue every few seconds.
+          </p>
+          <ul class="checks">
+            <li>Queue of pending cases, with the rules that fired</li>
+            <li>Case detail: payment, parties, every reason and the full audit trail</li>
+            <li>Approve or reject with a required note; a case can be decided only once</li>
+            <li>Searchable history by id, name or account</li>
+          </ul>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="mock-bar"><span></span><span></span><span></span><em>Review queue</em></div>
+          <div class="mock-row mock-head"><span>Payment</span><span>Amount</span><span>Rules</span></div>
+          <div class="mock-row"><span>Customer 042 → New Payee</span><span>18,420.00</span><span><i>Amount</i><i>New payee</i></span></div>
+          <div class="mock-row"><span>Customer 117 → Usual Payee</span><span>310.55</span><span><i>Velocity</i></span></div>
+          <div class="mock-row"><span>Customer 008 → New Payee</span><span>27,900.00</span><span><i>Amount</i><i>New payee</i></span></div>
+          <div class="mock-row"><span>Customer 163 → Usual Payee</span><span>402.10</span><span><i>Velocity</i></span></div>
+          <p class="mock-note">Illustration with synthetic data</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quality -->
+    <section id="quality" class="section">
+      <p class="eyebrow">06 / quality</p>
+      <h2>Tested against the real thing</h2>
+      <div class="cols cols-wide">
+        <div>
+          <ul class="checks">
+            <li><strong>Unit tests</strong> for the parser, each rule and the configuration validation.</li>
+            <li><strong>Integration tests against a real PostgreSQL</strong> with Testcontainers: no mocked database, including the concurrency test above.</li>
+            <li><strong>Module boundary tests</strong> with Spring Modulith: an illegal dependency fails the build.</li>
+            <li><strong>End-to-end test</strong> in CI: the full Docker Compose stack, driven with k6 through the API and the dashboard's proxy (login, CSRF, queue, decision, history).</li>
+            <li><strong>A reproducible benchmark</strong> script, with the hardware stated next to the numbers.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Latency of <code>POST /v1/screenings</code></h3>
+          <p class="muted">Full screening per request (parse, validate, lock, rules, inserts, commit). k6, constant arrival rate, 60 s after warm-up.</p>
+          <table class="table table-num">
+            <thead><tr><th>Rate</th><th>p50</th><th>p90</th><th>p99</th><th>Failed</th></tr></thead>
+            <tbody>
+              <tr><td>100/s</td><td>2.8 ms</td><td>3.6 ms</td><td>7.7 ms</td><td>0</td></tr>
+              <tr><td>250/s</td><td>2.2 ms</td><td>3.9 ms</td><td>5.6 ms</td><td>0</td></tr>
+              <tr><td>500/s</td><td>4.6 ms</td><td>6.1 ms</td><td>18.5 ms</td><td>0</td></tr>
+              <tr><td>1000/s</td><td>4.8 ms</td><td>7.4 ms</td><td class="warn">723 ms</td><td>0</td></tr>
+            </tbody>
+          </table>
+          <p class="muted small">Intel Core i7-13700, 32 GB, Docker Desktop on Windows 11; app, database and k6 on the same machine, no tuning.
+            At 1000/s requests start to queue. For scale: 100,000 payments a day is about 1.2 per second.
+            <a href="https://github.com/fonaziero/presettle/blob/main/docs/benchmark.md">Method and how to reproduce</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stack -->
+    <section id="stack" class="section">
+      <p class="eyebrow">07 / stack</p>
+      <h2>Built with</h2>
+      <ul class="stack">
+        <li><strong>Java 25</strong><span>language</span></li>
+        <li><strong>Spring Boot 4</strong><span>application</span></li>
+        <li><strong>Spring Modulith</strong><span>module boundaries</span></li>
+        <li><strong>Spring Security</strong><span>API keys, sessions, CSRF</span></li>
+        <li><strong>PostgreSQL 18</strong><span>storage and locks</span></li>
+        <li><strong>Flyway</strong><span>migrations</span></li>
+        <li><strong>JAXB + XSD</strong><span>ISO 20022 parsing</span></li>
+        <li><strong>Angular 22</strong><span>dashboard</span></li>
+        <li><strong>nginx</strong><span>static files and proxy</span></li>
+        <li><strong>Testcontainers</strong><span>integration tests</span></li>
+        <li><strong>k6</strong><span>end-to-end and load</span></li>
+        <li><strong>Docker Compose · GitHub Actions</strong><span>demo and CI</span></li>
+      </ul>
+    </section>
+
+    <!-- Roadmap -->
+    <section id="roadmap" class="section">
+      <p class="eyebrow">08 / scope and roadmap</p>
+      <h2>Deliberately small</h2>
+      <p class="intro">v1 does one thing well: synchronous screening of outbound payments with rules a human can
+        read. Everything else is on a public roadmap instead of half-built.</p>
+      <div class="roadmap">
+        <div class="road road-done">
+          <p class="road-h">v1 · done</p>
+          <ul>
+            <li>Screening API for <code>pacs.008</code></li>
+            <li>Four configurable rules</li>
+            <li>Analyst dashboard and audit trail</li>
+            <li>Synthetic traffic simulator</li>
+            <li>CI, end-to-end test, benchmark</li>
+          </ul>
+        </div>
+        <div class="road">
+          <p class="road-h">v1.1 · next</p>
+          <ul>
+            <li>Accept the Business Application Header (<code>head.001</code>) envelope that real rails wrap
+              every message in</li>
+          </ul>
+        </div>
+        <div class="road">
+          <p class="road-h">later</p>
+          <ul>
+            <li>Inbound screening (money-mule detection)</li>
+            <li>Editing rules in the UI</li>
+            <li>Statistical or ML scoring</li>
+            <li>Sanctions screening and fuzzy name matching</li>
+            <li>SSO and role-based access</li>
+          </ul>
+        </div>
+        <div class="road road-idea">
+          <p class="road-h">exploring</p>
+          <ul>
+            <li>An AI assistant (RAG) that explains a held payment to the analyst in plain language, grounded in
+              the rule hits and the account's history. The decision itself stays with the rules and the human.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Try it -->
+    <section id="try" class="section">
+      <p class="eyebrow">09 / try it</p>
+      <h2>Running in five minutes</h2>
+      <div class="cols cols-wide">
+        <div>
+          <p>All you need is Docker. The demo starts the app, the database, the dashboard and the simulator,
+            which begins sending synthetic payments (fraud scenarios included) right away.</p>
+<pre class="code"><code><span class="tok-dim">$</span> git clone https://github.com/fonaziero/presettle
+<span class="tok-dim">$</span> cd presettle
+<span class="tok-dim">$</span> docker compose up --build</code></pre>
+        </div>
+        <div>
+          <ul class="checks">
+            <li>Dashboard: <code>localhost:4200</code>, log in as <code>analyst</code> / <code>analyst</code> (demo only)</li>
+            <li>API docs (Swagger UI): <code>localhost:8080/swagger-ui.html</code></li>
+            <li>Contributions welcome: see <a href="https://github.com/fonaziero/presettle/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section disclaimers" aria-label="Disclaimers">
+      <p><strong>FedNow-oriented, not certified.</strong> FedNow's own ISO 20022 specifications are available
+        only to participants. Presettle uses the public <code>pacs.008.001.08</code> schema and makes no claim of
+        FedNow conformance.</p>
+      <p><strong>Decision support, not compliance.</strong> Presettle supports fraud decisions; it does not replace
+        an institution's compliance program.</p>
+      <p><strong>Synthetic data only.</strong> Every payment, name and account in the demo and on this page is invented.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Presettle is designed and built by <a href="https://fonaziero.github.io/portifolio/">Victor Fornaziero</a>,
+      a full stack developer from Brazil. Open source under the Apache License 2.0.</p>
+    <p><a href="https://github.com/fonaziero/presettle">github.com/fonaziero/presettle</a></p>
+  </footer>
+</body>
+</html>

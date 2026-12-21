@@ -7,6 +7,8 @@ Instant payments settle in seconds and are hard to recover afterwards, so fraud 
 **before** settlement. Presettle screens ISO 20022 `pacs.008` credit transfers against configurable
 rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for the payments held for review.
 
+**Project page, with the architecture and design decisions explained:** https://fonaziero.github.io/presettle/
+
 > **Status: v1 feature-complete, not yet released.** The screening API, the rules, the analyst
 > dashboard and the demo simulator work. See the [v1 scope](docs/SCOPE.md), the
 > [architecture overview](docs/architecture.md) and the [architecture decisions](docs/adr/).
