@@ -86,5 +86,10 @@ same one CI runs. It starts its own copy of the stack, without host ports, so th
 ## Contributing
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License
+## Troubleshooting
+
+- **Port already in use.** The demo binds `4200` (dashboard), `8080` (API) and `5432` (PostgreSQL), as set in `compose.yaml`. Stop the process using the port, or change the host side of the mapping in `compose.yaml` (for example `"4201:4200"`) and open the new port instead.
+- **`401` from `POST /v1/screenings`.** The API key is missing or wrong. Send the key printed by `./scripts/generate-api-key.sh` in the `X-API-Key` header, and make sure the `.env` file next to `compose.yaml` contains the matching hash (`PRESETTLE_SCREENINGAPI_KEYS_0_SHA256`), not the key itself. Restart the stack after changing `.env` so the new values are picked up.
+- **`400` from `POST /v1/screenings`.** The request body is not valid `pacs.008` XML. Compare it with the examples in the Swagger UI at http://localhost:8080/swagger-ui.html and check that the XML is well-formed and complete.
+- **Backend tests fail to start.** They use Testcontainers, so Docker must be installed and running before you run the backend test suite.  ## License
 [Apache License 2.0](LICENSE)
