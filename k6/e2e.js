@@ -58,6 +58,8 @@ export default function () {
 
   group('analyst dashboard', () => {
     must(http.get(`${DASHBOARD}/`), 'dashboard is served', (r) => r.status === 200 && r.body.includes('<app-root'));
+    // The CSP blocks inline scripts, so the page must not need one (e.g. to load its stylesheet).
+    must(http.get(`${DASHBOARD}/`), 'dashboard needs no inline script', (r) => !/<script>/.test(r.body));
     must(http.get(`${DASHBOARD}/reviews/${screeningId}`), 'deep links fall back to the app', (r) => r.status === 200);
 
     must(http.get(`${DASHBOARD}/api/session`), 'session starts anonymous', (r) =>
