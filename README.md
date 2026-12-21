@@ -9,6 +9,8 @@ rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for th
 
 **Project page, with the architecture and design decisions explained:** https://fonaziero.github.io/presettle/
 
+![The analyst dashboard: a held payment is reviewed and approved](site/demo.gif)
+
 > **Status: v1 feature-complete, not yet released.** The screening API, the rules, the analyst
 > dashboard and the demo simulator work. See the [v1 scope](docs/SCOPE.md), the
 > [architecture overview](docs/architecture.md) and the [architecture decisions](docs/adr/).

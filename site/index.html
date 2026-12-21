@@ -413,6 +413,8 @@
             dashboard is an Angular 22 app (standalone components, signals, zoneless change detection) that
             refreshes the queue every few seconds.
           </p>
+        </div>
+        <div>
           <ul class="checks">
             <li>Queue of pending cases, with the rules that fired</li>
             <li>Case detail: payment, parties, every reason and the full audit trail</li>
@@ -420,16 +422,12 @@
             <li>Searchable history by id, name or account</li>
           </ul>
         </div>
-        <div class="mock" aria-hidden="true">
-          <div class="mock-bar"><span></span><span></span><span></span><em>Review queue</em></div>
-          <div class="mock-row mock-head"><span>Payment</span><span>Amount</span><span>Rules</span></div>
-          <div class="mock-row"><span>Customer 042 → New Payee</span><span>18,420.00</span><span><i>Amount</i><i>New payee</i></span></div>
-          <div class="mock-row"><span>Customer 117 → Usual Payee</span><span>310.55</span><span><i>Velocity</i></span></div>
-          <div class="mock-row"><span>Customer 008 → New Payee</span><span>27,900.00</span><span><i>Amount</i><i>New payee</i></span></div>
-          <div class="mock-row"><span>Customer 163 → Usual Payee</span><span>402.10</span><span><i>Velocity</i></span></div>
-          <p class="mock-note">Illustration with synthetic data</p>
-        </div>
       </div>
+      <figure class="demo">
+        <img src="demo.gif" width="960" height="570" loading="lazy"
+          alt="Recording of the dashboard: the analyst signs in, opens a held payment from the queue, reads why the amount-limit, new-payee and velocity rules fired, writes a note, approves it, and finds it in the history filtered by Approved.">
+        <figcaption>The real dashboard, recorded from the Docker Compose demo. All data is synthetic.</figcaption>
+      </figure>
     </section>
 
     <!-- Quality -->

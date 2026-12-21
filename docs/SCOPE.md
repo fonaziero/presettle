@@ -5,7 +5,7 @@
 — all within five minutes.
 
 Budget: ~40–60 hours (5–8 h/week over ~8 weeks). Original target: publishable v1 by end of November 2026.
-Status (December 2026): all features in scope are done; the demo GIF and the launch remain (see [Plan](#plan)).
+Status (December 2026): all features and the adoption package are done; the launch remains (see [Plan](#plan)).
 Quality, tests and documentation take priority over feature count.
 
 ## In scope
@@ -89,7 +89,7 @@ Quality, tests and documentation take priority over feature count.
 | 2–3 | `pacs.008` parser, rule engine, screening API, tests | Done |
 | 4 | Simulator and full persistence | Done |
 | 5–6 | Angular dashboard | Done |
-| 7 | Docs, demo GIF, benchmark, end-to-end tests | Done except the demo GIF |
+| 7 | Docs, demo GIF, benchmark, end-to-end tests | Done |
 | 8 | Buffer and launch | To do |
 
 ## Architecture decisions
