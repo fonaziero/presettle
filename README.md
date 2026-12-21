@@ -7,9 +7,9 @@ Instant payments settle in seconds and are hard to recover afterwards, so fraud 
 **before** settlement. Presettle screens ISO 20022 `pacs.008` credit transfers against configurable
 rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for the payments held for review.
 
-> **Status: early development.** The screening API, the rules, the analyst dashboard and the demo
-> simulator work; the benchmark and adoption docs are still to come. See the [v1 scope](docs/SCOPE.md)
-> and the [architecture decisions](docs/adr/).
+> **Status: v1 feature-complete, not yet released.** The screening API, the rules, the analyst
+> dashboard and the demo simulator work. See the [v1 scope](docs/SCOPE.md), the
+> [architecture overview](docs/architecture.md) and the [architecture decisions](docs/adr/).
 
 ## Disclaimers
 - **FedNow-oriented, not certified.** FedNow's own ISO 20022 specifications are available only to
@@ -73,6 +73,9 @@ same one CI runs. It starts its own copy of the stack, without host ports, so th
 ```sh
 ./scripts/e2e.sh
 ```
+
+## Contributing
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 [Apache License 2.0](LICENSE)

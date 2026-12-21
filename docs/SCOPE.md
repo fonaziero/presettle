@@ -4,7 +4,8 @@
 `pacs.008` payments being screened by configurable fraud rules, and an analyst can review the flagged ones
 — all within five minutes.
 
-Budget: ~40–60 hours (5–8 h/week over ~8 weeks). Target: publishable v1 by end of November 2026.
+Budget: ~40–60 hours (5–8 h/week over ~8 weeks). Original target: publishable v1 by end of November 2026.
+Status (December 2026): all features in scope are done; the demo GIF and the launch remain (see [Plan](#plan)).
 Quality, tests and documentation take priority over feature count.
 
 ## In scope
@@ -22,8 +23,8 @@ Quality, tests and documentation take priority over feature count.
 |---|---|
 | Amount limit | Amount exceeds a configured threshold |
 | Velocity | Count and/or sum of payments from the same debtor account exceeds a limit within a time window |
-| New payee | First payment ever from this debtor account to this creditor account |
-| Deny list | Debtor or creditor account/identifier exactly matches an entry on the list |
+| New payee | First payment ever from this debtor account to this creditor account, at or above a configurable minimum amount |
+| Deny list | Debtor or creditor account exactly matches an entry on the list (written as `<agent>/<account>`) |
 
 - Each rule has a configurable threshold and action (`REVIEW` or `BLOCK`), defined in YAML
   ([ADR 0003](adr/0003-rules-configured-in-yaml.md)).
@@ -33,7 +34,8 @@ Quality, tests and documentation take priority over feature count.
 
 ### 3. Persistence
 - PostgreSQL with Flyway migrations.
-- Stores screenings, rule hits, analyst decisions and an audit trail.
+- Stores screenings, rule hits, analyst decisions and an audit trail. Each module owns its tables
+  ([ADR 0011](adr/0011-module-interaction-and-data-ownership.md)).
 
 ### 4. Analyst dashboard (Angular)
 - Queue of payments in `REVIEW`.
@@ -51,9 +53,10 @@ Quality, tests and documentation take priority over feature count.
 - Docker Compose with demo data.
 - README with a demo GIF, a published latency benchmark (p50/p99 at N screenings/s, hardware stated,
   reproducible script using k6 or Gatling) and the disclaimers below.
-- Architecture overview and ADRs.
+- [Architecture overview](architecture.md) and ADRs.
 - `CONTRIBUTING.md`, issues labeled `good first issue`.
-- GitHub Actions CI running the tests (JUnit + Testcontainers).
+- GitHub Actions CI running the tests (JUnit + Testcontainers, dashboard unit tests, and an end-to-end
+  test of the Compose stack with k6).
 - Apache 2.0 license.
 
 ## Disclaimers (must appear in the README)
@@ -80,14 +83,14 @@ Quality, tests and documentation take priority over feature count.
 - Kafka or other queues, webhooks, case management, regulatory reporting (SAR), Helm/Kubernetes.
 
 ## Plan
-| Week | Deliverable |
-|---|---|
-| 1 | Repo skeleton, CI, Docker Compose, ADRs; confirm library compatibility with Spring Boot 4 ([ADR 0007](adr/0007-java-25-and-spring-boot-4.md)) |
-| 2–3 | `pacs.008` parser, rule engine, screening API, tests |
-| 4 | Simulator and full persistence |
-| 5–6 | Angular dashboard |
-| 7 | Docs, demo GIF, benchmark, end-to-end tests |
-| 8 | Buffer and launch |
+| Week | Deliverable | Status |
+|---|---|---|
+| 1 | Repo skeleton, CI, Docker Compose, ADRs; confirm library compatibility with Spring Boot 4 ([ADR 0007](adr/0007-java-25-and-spring-boot-4.md)) | Done |
+| 2–3 | `pacs.008` parser, rule engine, screening API, tests | Done |
+| 4 | Simulator and full persistence | Done |
+| 5–6 | Angular dashboard | Done |
+| 7 | Docs, demo GIF, benchmark, end-to-end tests | Done except the demo GIF |
+| 8 | Buffer and launch | To do |
 
 ## Architecture decisions
 See [docs/adr](adr/).
