@@ -1,0 +1,31 @@
+# Override for the end-to-end test and the benchmark: runs the demo stack with no host ports (so it can
+# run next to the demo) and adds a k6 container on the same network. Used by scripts/e2e.sh and
+# scripts/benchmark.sh, which generate a throwaway API key for each run; not meant to be used by hand.
+# Paths are relative to the main compose.yaml.
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !reset []
+    environment:
+      PRESETTLE_SCREENINGAPI_KEYS_0_CLIENTID: k6
+      PRESETTLE_SCREENINGAPI_KEYS_0_SHA256: ${PRESETTLE_TEST_API_KEY_SHA256:?run this through scripts/e2e.sh or scripts/benchmark.sh}
+      PRESETTLE_SIMULATOR_ENABLED: ${PRESETTLE_SIMULATOR_ENABLED:-true}
+
+  dashboard:
+    ports: !reset []
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [k6]
+    working_dir: /scripts
+    volumes:
+      - ./k6:/scripts:ro
+      - ./k6/results:/results
+    environment:
+      APP_URL: http://app:8080
+      DASHBOARD_URL: http://dashboard:8080
+      API_KEY: ${PRESETTLE_TEST_API_KEY:?run this through scripts/e2e.sh or scripts/benchmark.sh}
+      RATE: ${RATE:-}
+      DURATION: ${DURATION:-}

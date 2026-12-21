@@ -67,5 +67,12 @@ cd backend
 
 Dashboard: see [frontend/README.md](frontend/README.md).
 
+End-to-end test of the whole Compose stack (screening API, then a review through the dashboard), the
+same one CI runs. It starts its own copy of the stack, without host ports, so the demo can stay up:
+
+```sh
+./scripts/e2e.sh
+```
+
 ## License
 [Apache License 2.0](LICENSE)

@@ -42,10 +42,10 @@ jobs:
       - run: npx ng build
       - run: npx ng test --watch=false
 
-  docker-image:
-    name: Docker image build
+  e2e:
+    name: End-to-end test (Docker Compose)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build --tag presettle:ci backend
-      - run: docker build --tag presettle-dashboard:ci frontend
+      # Builds both images, starts the demo stack and runs k6/e2e.js against it
+      - run: ./scripts/e2e.sh

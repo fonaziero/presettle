@@ -13,3 +13,6 @@ Thumbs.db
 
 # Local environment overrides
 .env
+
+# k6 benchmark output
+k6/results/
