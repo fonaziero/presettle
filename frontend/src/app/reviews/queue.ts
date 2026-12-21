@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap, timer } from 'rxjs';
+import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 
 import { ReviewApi } from '../api/review-api';
 import { ReviewSummary } from '../api/review.models';
@@ -31,16 +31,21 @@ export class Queue {
   constructor() {
     timer(0, 5000)
       .pipe(
-        switchMap(() => this.api.list({ status: 'PENDING', size: 100 })),
+        // The error is caught per request: if it reached the timer, the queue would stop refreshing for good.
+        switchMap(() =>
+          this.api.list({ status: 'PENDING', size: 100 }).pipe(
+            catchError(() => {
+              this.error.set('Could not load the queue.');
+              return EMPTY;
+            }),
+          ),
+        ),
         takeUntilDestroyed(inject(DestroyRef)),
       )
-      .subscribe({
-        next: (page) => {
-          this.items.set(page.items);
-          this.total.set(page.total);
-          this.error.set('');
-        },
-        error: () => this.error.set('Could not load the queue.'),
+      .subscribe((page) => {
+        this.items.set(page.items);
+        this.total.set(page.total);
+        this.error.set('');
       });
   }
 }
