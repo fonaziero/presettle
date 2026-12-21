@@ -19,6 +19,11 @@ rules and returns `ALLOW`, `REVIEW` or `BLOCK`, with an analyst dashboard for th
   institution's compliance program.
 - **Synthetic data only.** Never load real customer data into the demo.
 
+## Performance
+On a developer workstation, screening takes **under 20 ms at p99 up to 500 screenings/s** (p50 under
+5 ms), with the app, PostgreSQL and the load generator on the same machine. Hardware, method and how to
+reproduce it: [docs/benchmark.md](docs/benchmark.md).
+
 ## Running locally
 Requirements: Docker. To build without Docker, Java 25 and Node.js 24.
 
