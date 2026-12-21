@@ -71,7 +71,8 @@ Quality, tests and documentation take priority over feature count.
 ### v1.1
 - Accept the Business Application Header (`AppHdr`, `head.001`) envelope. FedNow sends every message
   with it, while v1 accepts only the `pacs.008` `Document`
-  ([ADR 0010](adr/0010-pacs008-parsing-with-jaxb-and-xsd-validation.md)).
+  ([ADR 0010](adr/0010-pacs008-parsing-with-jaxb-and-xsd-validation.md)). Decided in
+  [ADR 0012](adr/0012-business-application-header-envelope.md).
 
 ### Later
 - Inbound payment screening (e.g. detecting money-mule accounts receiving scam proceeds).

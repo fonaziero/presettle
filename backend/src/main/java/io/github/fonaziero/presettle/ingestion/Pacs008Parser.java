@@ -1,23 +1,24 @@
 package io.github.fonaziero.presettle.ingestion;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.List;
 
 import javax.xml.XMLConstants;
-import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.parsers.SAXParserFactory;
-import javax.xml.transform.sax.SAXSource;
+import javax.xml.namespace.QName;
+import javax.xml.stream.Location;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 
 import org.springframework.stereotype.Component;
-import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
-import org.xml.sax.XMLReader;
 
+import io.github.fonaziero.presettle.ingestion.head001.BusinessApplicationHeaderV02;
 import io.github.fonaziero.presettle.ingestion.pacs008.AccountIdentification4Choice;
 import io.github.fonaziero.presettle.ingestion.pacs008.BranchAndFinancialInstitutionIdentification6;
 import io.github.fonaziero.presettle.ingestion.pacs008.CashAccount38;
@@ -35,27 +36,40 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 
 /**
- * Parses a {@code pacs.008.001.08} {@code Document}, validating it against the official XSD and
- * rejecting any DTD to prevent XML External Entity (XXE) attacks (see ADR 0010).
+ * Parses a {@code pacs.008.001.08} message, validating it against the official XSD and rejecting any DTD to
+ * prevent XML External Entity (XXE) attacks (see ADR 0010).
  * <p>
- * Thread-safe: the {@link JAXBContext} and the compiled {@link Schema} are shared, while an
- * {@link Unmarshaller} and an {@link XMLReader} are created per message.
+ * The message is either the bare {@code Document}, or an envelope (any root element) holding a Business
+ * Application Header {@code AppHdr} ({@code head.001.001.02}, validated against its own XSD) followed by the
+ * {@code Document} (see ADR 0012).
+ * <p>
+ * Thread-safe: the {@link JAXBContext}s, the compiled {@link Schema}s and the {@link XMLInputFactory} are
+ * shared, while an {@link Unmarshaller} and an {@link XMLStreamReader} are created per message.
  */
 @Component
 public class Pacs008Parser {
 
-    private static final String SCHEMA_RESOURCE = "/iso20022/pacs.008.001.08.xsd";
+    static final String PACS008_NAMESPACE = "urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08";
+    static final String HEAD001_NAMESPACE = "urn:iso:std:iso:20022:tech:xsd:head.001.001.02";
+    static final String MESSAGE_DEFINITION = "pacs.008.001.08";
 
-    private final JAXBContext context;
-    private final Schema schema;
-    private final SAXParserFactory saxParserFactory;
+    private static final QName DOCUMENT = new QName(PACS008_NAMESPACE, "Document");
+    private static final QName APP_HDR = new QName(HEAD001_NAMESPACE, "AppHdr");
+
+    private final JAXBContext documentContext;
+    private final Schema documentSchema;
+    private final JAXBContext headerContext;
+    private final Schema headerSchema;
+    private final XMLInputFactory inputFactory;
 
     public Pacs008Parser() {
         try {
-            this.context = JAXBContext.newInstance(Document.class);
-            this.schema = loadSchema();
-            this.saxParserFactory = secureSaxParserFactory();
-        } catch (JAXBException | SAXException | ParserConfigurationException e) {
+            this.documentContext = JAXBContext.newInstance(Document.class);
+            this.documentSchema = loadSchema("/iso20022/pacs.008.001.08.xsd");
+            this.headerContext = JAXBContext.newInstance(BusinessApplicationHeaderV02.class);
+            this.headerSchema = loadSchema("/iso20022/head.001.001.02.xsd");
+            this.inputFactory = secureInputFactory();
+        } catch (JAXBException | SAXException e) {
             throw new IllegalStateException("Could not initialize the pacs.008 parser", e);
         }
     }
@@ -63,11 +77,69 @@ public class Pacs008Parser {
     /**
      * Parses and validates one message.
      *
-     * @throws InvalidMessageException if the message is not well-formed, violates the schema, or
-     *                                 cannot be screened (see {@link #toPayment})
+     * @throws InvalidMessageException if the message is not well-formed, violates a schema, is not shaped as
+     *                                 described above, or cannot be screened (see {@link #toPayment})
      */
     public Payment parse(InputStream xml) {
-        return toPayment(unmarshal(xml).getFIToFICstmrCdtTrf());
+        XMLStreamReader reader = null;
+        try {
+            reader = inputFactory.createXMLStreamReader(xml);
+            Document document = read(reader);
+            return toPayment(document.getFIToFICstmrCdtTrf());
+        } catch (XMLStreamException e) {
+            throw new InvalidMessageException(describe(e));
+        } finally {
+            close(reader);
+        }
+    }
+
+    /** Reads either form of the message, leaving the reader at the end of the document. */
+    private Document read(XMLStreamReader reader) throws XMLStreamException {
+        QName root = nextElement(reader, "a root element");
+        if (DOCUMENT.equals(root)) {
+            Document document = unmarshal(reader, documentContext, documentSchema, Document.class, "pacs.008");
+            expectEndOfDocument(reader);
+            return document;
+        }
+        if ("Document".equals(root.getLocalPart())) {
+            throw new InvalidMessageException("Presettle accepts pacs.008.001.08, but this Document is in "
+                    + "namespace " + root.getNamespaceURI());
+        }
+        if (APP_HDR.equals(root)) {
+            throw new InvalidMessageException("The AppHdr must come in an envelope together with the Document");
+        }
+        reader.next(); // past the envelope's start tag
+        if (!APP_HDR.equals(nextElement(reader, "AppHdr"))) {
+            throw new InvalidMessageException(("Expected a pacs.008.001.08 Document, or an envelope with an "
+                    + "AppHdr (head.001.001.02) followed by the Document, but found %s").formatted(root));
+        }
+        BusinessApplicationHeaderV02 header = unmarshal(reader, headerContext, headerSchema,
+                BusinessApplicationHeaderV02.class, "Business Application Header");
+        if (!MESSAGE_DEFINITION.equals(header.getMsgDefIdr())) {
+            throw new InvalidMessageException("AppHdr MsgDefIdr must be %s, but is %s"
+                    .formatted(MESSAGE_DEFINITION, header.getMsgDefIdr()));
+        }
+        // A copy or a (possible) duplicate is not a new payment: screening it would count it again in the
+        // velocity rule and the payee history (ADR 0012).
+        if (header.getCpyDplct() != null) {
+            throw new InvalidMessageException("Presettle screens only original messages, but the AppHdr marks "
+                    + "this one as a copy or duplicate (CpyDplct " + header.getCpyDplct().value() + ")");
+        }
+        if (Boolean.TRUE.equals(header.isPssblDplct())) {
+            throw new InvalidMessageException("Presettle screens only original messages, but the AppHdr marks "
+                    + "this one as a possible duplicate (PssblDplct true)");
+        }
+        if (!DOCUMENT.equals(nextElement(reader, "the Document after the AppHdr"))) {
+            throw new InvalidMessageException(
+                    "The envelope must hold a pacs.008.001.08 Document right after the AppHdr");
+        }
+        Document document = unmarshal(reader, documentContext, documentSchema, Document.class, "pacs.008");
+        if (nextTag(reader) != XMLStreamConstants.END_ELEMENT) {
+            throw new InvalidMessageException("The envelope must hold only the AppHdr and the Document");
+        }
+        reader.next(); // past the envelope's end tag
+        expectEndOfDocument(reader);
+        return document;
     }
 
     /**
@@ -126,55 +198,115 @@ public class Pacs008Parser {
                 element + " must identify the institution by clearing system member id, BIC, LEI or other id");
     }
 
-    private Document unmarshal(InputStream xml) {
+    private static <T> T unmarshal(XMLStreamReader reader, JAXBContext context, Schema schema, Class<T> type,
+            String what) {
         try {
-            XMLReader reader = saxParserFactory.newSAXParser().getXMLReader();
             Unmarshaller unmarshaller = context.createUnmarshaller();
             unmarshaller.setSchema(schema);
-            return unmarshaller.unmarshal(new SAXSource(reader, new InputSource(xml)), Document.class)
-                    .getValue();
+            // Leaves the reader on the event right after this element's end tag.
+            return unmarshaller.unmarshal(reader, type).getValue();
         } catch (JAXBException e) {
-            throw new InvalidMessageException(describe(e));
-        } catch (SAXException | ParserConfigurationException e) {
-            throw new IllegalStateException("Could not create an XML reader", e);
+            throw new InvalidMessageException(describe(e, what));
         }
     }
 
-    private static Schema loadSchema() throws SAXException {
-        URL xsd = Pacs008Parser.class.getResource(SCHEMA_RESOURCE);
+    /**
+     * Returns the first start tag from the reader's current event on, rejecting any DTD on the way; fails if
+     * an end tag or the end of the input comes first.
+     */
+    private static QName nextElement(XMLStreamReader reader, String expected) throws XMLStreamException {
+        if (nextTag(reader) != XMLStreamConstants.START_ELEMENT) {
+            throw new InvalidMessageException("Expected " + expected + " in the message");
+        }
+        return reader.getName();
+    }
+
+    /**
+     * Like {@link XMLStreamReader#nextTag()}, but starts from the current event (which the caller has not
+     * consumed yet), also stops at the end of the document, and rejects a DTD: a pacs.008 message never
+     * needs one, and refusing it blocks XXE and entity expansion.
+     */
+    private static int nextTag(XMLStreamReader reader) throws XMLStreamException {
+        int event = reader.getEventType();
+        while (true) {
+            switch (event) {
+                case XMLStreamConstants.START_ELEMENT, XMLStreamConstants.END_ELEMENT,
+                        XMLStreamConstants.END_DOCUMENT -> {
+                    return event;
+                }
+                case XMLStreamConstants.DTD -> throw new InvalidMessageException("DTDs are not allowed");
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE, XMLStreamConstants.CDATA -> {
+                    if (!reader.isWhiteSpace()) {
+                        throw new InvalidMessageException("Unexpected text outside the message elements");
+                    }
+                }
+                case XMLStreamConstants.ENTITY_REFERENCE ->
+                    throw new InvalidMessageException("Entity references are not allowed");
+                default -> {
+                    // the start of the document, comments and processing instructions carry nothing
+                }
+            }
+            event = reader.next();
+        }
+    }
+
+    private static void expectEndOfDocument(XMLStreamReader reader) throws XMLStreamException {
+        if (nextTag(reader) != XMLStreamConstants.END_DOCUMENT) {
+            throw new InvalidMessageException("Unexpected content after the message");
+        }
+    }
+
+    private static Schema loadSchema(String resource) throws SAXException {
+        URL xsd = Pacs008Parser.class.getResource(resource);
         if (xsd == null) {
-            throw new IllegalStateException("Schema not found on the classpath: " + SCHEMA_RESOURCE);
+            throw new IllegalStateException("Schema not found on the classpath: " + resource);
         }
         SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-        // The XSD is self-contained, so no external DTD or schema is ever fetched.
+        // The XSDs are self-contained, so no external DTD or schema is ever fetched.
         factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
         return factory.newSchema(xsd);
     }
 
-    private static SAXParserFactory secureSaxParserFactory()
-            throws SAXException, ParserConfigurationException {
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        factory.setXIncludeAware(false);
-        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        // A pacs.008 message never needs a DTD; rejecting any DOCTYPE blocks XXE and entity expansion.
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    private static XMLInputFactory secureInputFactory() {
+        // The JDK's own implementation, configured once; it creates an independent reader per call.
+        XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
+        factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         return factory;
     }
 
-    /** Builds a client-facing description, pointing at the line and column when the parser gives one. */
-    private static String describe(JAXBException e) {
-        Throwable cause = e.getLinkedException() != null ? e.getLinkedException() : e.getCause();
-        if (cause instanceof SAXParseException parseError) {
-            return "Invalid pacs.008 message at line %d, column %d: %s".formatted(
-                    parseError.getLineNumber(), parseError.getColumnNumber(), parseError.getMessage());
+    private static void close(XMLStreamReader reader) {
+        if (reader != null) {
+            try {
+                reader.close();
+            } catch (XMLStreamException e) {
+                // nothing left to read
+            }
         }
-        if (cause instanceof IOException) {
-            return "Could not read the pacs.008 message";
+    }
+
+    private static String describe(XMLStreamException e) {
+        Location location = e.getLocation();
+        if (location != null && location.getLineNumber() > 0) {
+            return "Invalid pacs.008 message at line %d, column %d: %s".formatted(
+                    location.getLineNumber(), location.getColumnNumber(), e.getMessage());
         }
         return "Invalid pacs.008 message";
+    }
+
+    /** Builds a client-facing description, pointing at the line and column when the parser gives one. */
+    private static String describe(JAXBException e, String what) {
+        Throwable cause = e.getLinkedException() != null ? e.getLinkedException() : e.getCause();
+        if (cause instanceof SAXParseException parseError) {
+            return "Invalid %s message at line %d, column %d: %s".formatted(what,
+                    parseError.getLineNumber(), parseError.getColumnNumber(), parseError.getMessage());
+        }
+        if (cause instanceof XMLStreamException streamError) {
+            return describe(streamError);
+        }
+        return "Invalid %s message".formatted(what);
     }
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic sample: the Business Application Header for pacs008/valid.xml, valid against head.001.001.02. -->
+<AppHdr xmlns="urn:iso:std:iso:20022:tech:xsd:head.001.001.02">
+  <Fr>
+    <FIId>
+      <FinInstnId>
+        <ClrSysMmbId>
+          <MmbId>500000001</MmbId>
+        </ClrSysMmbId>
+      </FinInstnId>
+    </FIId>
+  </Fr>
+  <To>
+    <FIId>
+      <FinInstnId>
+        <ClrSysMmbId>
+          <MmbId>500000002</MmbId>
+        </ClrSysMmbId>
+      </FinInstnId>
+    </FIId>
+  </To>
+  <BizMsgIdr>MSG-20260929-0001</BizMsgIdr>
+  <MsgDefIdr>pacs.008.001.08</MsgDefIdr>
+  <CreDt>2026-09-29T14:15:00Z</CreDt>
+</AppHdr>

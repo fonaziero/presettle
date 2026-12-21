@@ -59,6 +59,11 @@ curl -s http://localhost:8080/v1/screenings \
   --data-binary @backend/src/test/resources/pacs008/valid.xml
 ```
 
+The message can be the bare `pacs.008.001.08` `Document`, or an envelope with the Business Application
+Header (`AppHdr`, `head.001.001.02`) followed by the `Document`, as FedNow sends it
+([example](backend/src/test/resources/pacs008/enveloped.xml),
+[ADR 0012](docs/adr/0012-business-application-header-envelope.md)).
+
 The response is the decision (`ALLOW`, `REVIEW` or `BLOCK`) and the rules that fired. The key is a
 bearer secret: outside a local demo, serve the API only over TLS (e.g. behind a reverse proxy).
 
