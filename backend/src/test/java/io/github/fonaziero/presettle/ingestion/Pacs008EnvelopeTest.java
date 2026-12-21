@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.fonaziero.presettle.rules.Account;
 import io.github.fonaziero.presettle.rules.Payment;
@@ -18,6 +20,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class Pacs008EnvelopeTest {
 
     private static final String DOCUMENT_OPEN = "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08\">";
+
+    /** The original message's header, which a copy or duplicate carries in Rltd. */
+    private static final String RELATED = """
+
+                <Rltd>
+                  <Fr><FIId><FinInstnId><ClrSysMmbId><MmbId>500000001</MmbId></ClrSysMmbId></FinInstnId></FIId></Fr>
+                  <To><FIId><FinInstnId><ClrSysMmbId><MmbId>500000002</MmbId></ClrSysMmbId></FinInstnId></FIId></To>
+                  <BizMsgIdr>MSG-20260929-0001</BizMsgIdr>
+                  <MsgDefIdr>pacs.008.001.08</MsgDefIdr>
+                  <CreDt>2026-09-29T14:15:00Z</CreDt>
+                </Rltd>""";
 
     private final Pacs008Parser parser = new Pacs008Parser();
 
@@ -46,6 +59,35 @@ class Pacs008EnvelopeTest {
         var error = assertThrows(InvalidMessageException.class, () -> parse(xml));
 
         assertEquals("AppHdr MsgDefIdr must be pacs.008.001.08, but is pacs.009.001.08", error.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"COPY", "DUPL", "CODU"})
+    void rejectsCopiesAndDuplicates(String code) throws Exception {
+        String xml = envelope().replace("</CreDt>", "</CreDt>\n    <CpyDplct>" + code + "</CpyDplct>"
+                + RELATED);
+
+        var error = assertThrows(InvalidMessageException.class, () -> parse(xml));
+
+        assertEquals("Presettle screens only original messages, but the AppHdr marks this one as a copy or "
+                + "duplicate (CpyDplct " + code + ")", error.getMessage());
+    }
+
+    @Test
+    void rejectsAPossibleDuplicate() throws Exception {
+        String xml = envelope().replace("</CreDt>", "</CreDt>\n    <PssblDplct>true</PssblDplct>");
+
+        var error = assertThrows(InvalidMessageException.class, () -> parse(xml));
+
+        assertEquals("Presettle screens only original messages, but the AppHdr marks this one as a possible "
+                + "duplicate (PssblDplct true)", error.getMessage());
+    }
+
+    @Test
+    void acceptsAMessageMarkedAsNotADuplicate() throws Exception {
+        String xml = envelope().replace("</CreDt>", "</CreDt>\n    <PssblDplct>false</PssblDplct>");
+
+        assertEquals("E2E-20260929-0001", parse(xml).endToEndId());
     }
 
     @Test

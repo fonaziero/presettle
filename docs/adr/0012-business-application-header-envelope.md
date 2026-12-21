@@ -31,7 +31,11 @@ MyStandards.
    `BizMsgIdr` is not required to equal `GrpHdr/MsgId`: that is a payment system's usage rule, not a
    base-schema rule.
 5. **Bare `Document`:** still accepted, so v1 integrations keep working.
-6. **Storage:** the header's data (`BizMsgIdr`, sender and receiver) is not stored, since no rule uses it.
+6. **Copies and duplicates:** a message whose header has `CpyDplct` (`COPY`, `DUPL` or `CODU`) or
+   `PssblDplct` set to `true` is rejected with 400. These are not new payments, and screening them
+   would count the payment again in the velocity rule and the payee history. `PssblDplct` set to `false`
+   is accepted.
+7. **Storage:** the header's data (`BizMsgIdr`, sender and receiver) is not stored, since no rule uses it.
    Revisit with inbound screening.
 
 ## Implementation
@@ -48,8 +52,8 @@ MyStandards.
 - Not checked, as with ADR 0010's base-schema validation: the envelope element, the header's
   cross-element rules (for example, `Rltd` must be present when `CpyDplct` is), and the header's XML
   signature (`Sgntr`), which is neither verified nor required.
-- Copies and duplicates (`CpyDplct` = `COPY`, `DUPL` or `CODU`, and `PssblDplct`) are screened like any
-  other message, so a resent payment counts again in the velocity rule and in the payee history. Whether
-  to reject or deduplicate them is an open question.
+- A calling system that resends a payment with `PssblDplct` because it got no answer receives a 400 and
+  has to resend it as an original. Deduplicating by `BizMsgIdr` would need the header data stored
+  (decision 7), so it stays on the roadmap.
 - Parsing stays on the critical path ([ADR 0001](0001-synchronous-http-screening-api.md)); the latency
   benchmark should be run again.

@@ -10,7 +10,8 @@ All notable changes to Presettle are recorded here. The format follows
 ### Added
 - The screening API also accepts a message in an envelope with its Business Application Header
   (`AppHdr`, `head.001.001.02`), as FedNow sends it. The header is validated against its official schema
-  and must name `pacs.008.001.08`; the bare `Document` is still accepted
+  and must name `pacs.008.001.08`; copies and possible duplicates (`CpyDplct`, `PssblDplct`) are rejected,
+  so they never count twice in the rules; the bare `Document` is still accepted
   ([ADR 0012](docs/adr/0012-business-application-header-envelope.md)).
 - The simulator sends every other message in an envelope.
 

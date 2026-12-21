@@ -119,6 +119,16 @@ public class Pacs008Parser {
             throw new InvalidMessageException("AppHdr MsgDefIdr must be %s, but is %s"
                     .formatted(MESSAGE_DEFINITION, header.getMsgDefIdr()));
         }
+        // A copy or a (possible) duplicate is not a new payment: screening it would count it again in the
+        // velocity rule and the payee history (ADR 0012).
+        if (header.getCpyDplct() != null) {
+            throw new InvalidMessageException("Presettle screens only original messages, but the AppHdr marks "
+                    + "this one as a copy or duplicate (CpyDplct " + header.getCpyDplct().value() + ")");
+        }
+        if (Boolean.TRUE.equals(header.isPssblDplct())) {
+            throw new InvalidMessageException("Presettle screens only original messages, but the AppHdr marks "
+                    + "this one as a possible duplicate (PssblDplct true)");
+        }
         if (!DOCUMENT.equals(nextElement(reader, "the Document after the AppHdr"))) {
             throw new InvalidMessageException(
                     "The envelope must hold a pacs.008.001.08 Document right after the AppHdr");
