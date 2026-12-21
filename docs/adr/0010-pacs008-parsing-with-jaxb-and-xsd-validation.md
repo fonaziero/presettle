@@ -1,6 +1,6 @@
 # ADR 0010: Parse pacs.008 with JAXB classes generated from the XSD, validating on input
 
-- Status: Accepted
+- Status: Accepted; the "Input" decision is amended by [ADR 0012](0012-business-application-header-envelope.md)
 - Date: 2026-09-29
 
 ## Context

@@ -142,6 +142,22 @@
                             <noFileHeader>true</noFileHeader>
                         </configuration>
                     </execution>
+                    <!-- Business Application Header, the envelope FedNow sends with every message (ADR 0012, proposed) -->
+                    <execution>
+                        <id>generate-head001</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <schemaDirectory>src/main/resources/iso20022</schemaDirectory>
+                            <schemaIncludes>
+                                <include>head.001.001.02.xsd</include>
+                            </schemaIncludes>
+                            <generatePackage>io.github.fonaziero.presettle.ingestion.head001</generatePackage>
+                            <generateDirectory>${project.build.directory}/generated-sources/xjc-head001</generateDirectory>
+                            <noFileHeader>true</noFileHeader>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>

@@ -46,7 +46,8 @@ class ScreeningController {
             consumes = {MediaType.APPLICATION_XML_VALUE, MediaType.TEXT_XML_VALUE},
             produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Screen an outbound credit transfer before settlement",
-            description = "Accepts one pacs.008.001.08 Document with exactly one credit transfer and returns "
+            description = "Accepts one pacs.008.001.08 Document with exactly one credit transfer, bare or in an "
+                    + "envelope after its Business Application Header (head.001.001.02), and returns "
                     + "ALLOW, REVIEW or BLOCK with the rules that fired. Authenticate with the X-API-Key header.")
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_XML_VALUE,
             examples = @ExampleObject(name = "pacs.008", externalValue = "/samples/pacs008.xml")))

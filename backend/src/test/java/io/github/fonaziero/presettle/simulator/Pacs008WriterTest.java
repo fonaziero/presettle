@@ -38,6 +38,14 @@ class Pacs008WriterTest {
         parse(xml);
     }
 
+    @Test
+    void writesAnEnvelopedMessageTheParserAccepts() {
+        OffsetDateTime createdAt = OffsetDateTime.parse("2026-12-20T23:51:00Z");
+
+        assertEquals(parse(Pacs008Writer.write(payment, createdAt)),
+                parse(Pacs008Writer.writeEnveloped(payment, createdAt)));
+    }
+
     private Payment parse(String xml) {
         return parser.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
     }

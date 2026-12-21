@@ -19,7 +19,8 @@ import io.github.fonaziero.presettle.rules.Screening;
 
 /**
  * Feeds the demo: every interval, submits one scenario through the same path as the API. Mostly
- * normal traffic, with a fraud scenario about one time in six.
+ * normal traffic, with a fraud scenario about one time in six. Every other message comes in an envelope with
+ * a Business Application Header, as payment systems send them (ADR 0012).
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBooleanProperty("presettle.simulator.enabled")
@@ -51,8 +52,11 @@ class SimulatorRunner {
         Scenario scenario = pick();
         for (SyntheticPayment payment : generator.generate(scenario)) {
             try {
+                String message = submitted.get() % 2 == 0
+                        ? Pacs008Writer.write(payment)
+                        : Pacs008Writer.writeEnveloped(payment);
                 Screening screening = submission.submit(new ByteArrayInputStream(
-                        Pacs008Writer.write(payment).getBytes(StandardCharsets.UTF_8)), CLIENT_ID);
+                        message.getBytes(StandardCharsets.UTF_8)), CLIENT_ID);
                 log.debug("{} {} {} -> {}", scenario, payment.id(), payment.amount(), screening.decision());
             } catch (InvalidMessageException e) {
                 log.error("Simulator produced an invalid message ({}): {}", scenario, e.getMessage());
