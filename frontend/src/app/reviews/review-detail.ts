@@ -85,7 +85,7 @@ import { RuleLabelPipe } from './rule-label.pipe';
         <ol class="audit">
           @for (event of d.auditTrail; track $index) {
             <li>
-              <span class="muted">{{ event.occurredAt | date: 'medium' }}</span>
+              <span class="muted">{{ event.occurredAt | date: 'medium' }}</span> ·
               <strong>{{ event.action }}</strong> by {{ event.actor }}
               @if (event.details) {
                 <p>{{ event.details }}</p>
