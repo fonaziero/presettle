@@ -48,6 +48,12 @@ Generate one, then give Presettle only its hash through a `.env` file next to `c
 
 ```sh
 ./scripts/generate-api-key.sh          # prints the key (keep it secret) and its hash
+
+On Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/generate-api-key.ps1
+```
 cat > .env <<'ENV'
 PRESETTLE_SCREENINGAPI_KEYS_0_CLIENTID=my-payment-system
 PRESETTLE_SCREENINGAPI_KEYS_0_SHA256=<hash>
