@@ -9,7 +9,8 @@ All notable changes to Presettle are recorded here. The format follows
 
 ### Added
 - The review queue says when it shows only the oldest 100 cases, with the real total, and points at History for
-  the rest
+  the rest; the notice keeps its status paragraph in the page and changes only its text, so screen readers
+  announce it
 - The History page keeps its search, its status and its page in the URL, so a reload or a link shared with
   another analyst opens the same view
 - The review queue shows how long each pending case has waited ("12 min", "2 h 5 min"), refreshed with the

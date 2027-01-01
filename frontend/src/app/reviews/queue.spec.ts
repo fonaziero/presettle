@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -32,6 +32,12 @@ describe('Queue', () => {
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  /** The text of the queue's status paragraph: the live region the notice is announced from. */
+  function status(fixture: ComponentFixture<Queue>): string {
+    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+    return region?.textContent?.trim() ?? 'missing';
+  }
 
   function render(list: ReturnType<typeof vi.fn>) {
     TestBed.configureTestingModule({
@@ -117,6 +123,7 @@ describe('Queue', () => {
     expect(text()).toContain(
       'Showing the oldest 1 of 140. Decide these first, or search for a case in History.',
     );
+    expect(status(fixture)).toContain('Showing the oldest 1 of 140');
     fixture.destroy();
   });
 
@@ -126,6 +133,18 @@ describe('Queue', () => {
 
     vi.advanceTimersByTime(0);
     expect(text()).not.toContain('Showing the oldest');
+    expect(status(fixture)).toBe('');
+    fixture.destroy();
+  });
+
+  it('holds the status paragraph from the first render, so its text is announced', () => {
+    const list = vi.fn().mockReturnValue(of({ ...page, total: 140 }));
+    const { fixture, text } = render(list);
+
+    // Before the first response, and before the notice has any text.
+    expect(status(fixture)).toBe('');
+    vi.advanceTimersByTime(0);
+    expect(status(fixture)).toContain('Showing the oldest 1 of 140');
     fixture.destroy();
   });
 

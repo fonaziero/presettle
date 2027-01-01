@@ -19,12 +19,14 @@ import { ReviewTable } from './review-table';
       <p class="error" role="alert">{{ error() }}</p>
     }
     <app-review-table [items]="items()" [now]="now()" emptyText="No payments waiting for review." />
-    @if (hidden() > 0) {
-      <p class="muted" role="status">
+    <!-- The paragraph stays in the page and only its text changes: a live region that is created
+         together with its text is not announced. -->
+    <p class="muted" role="status">
+      @if (hidden() > 0) {
         Showing the oldest {{ items().length }} of {{ total() }}. Decide these first, or search for
         a case in History.
-      </p>
-    }
+      }
+    </p>
   `,
 })
 export class Queue {
