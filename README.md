@@ -78,6 +78,58 @@ Header (`AppHdr`, `head.001.001.02`) followed by the `Document`, as FedNow sends
 The response is the decision (`ALLOW`, `REVIEW` or `BLOCK`) and the rules that fired. The key is a
 bearer secret: outside a local demo, serve the API only over TLS (e.g. behind a reverse proxy).
 
+### Monitoring with Prometheus
+
+Presettle exposes screening metrics through `/actuator/prometheus`
+using Micrometer's Prometheus registry.
+
+The endpoint exposes:
+
+- `presettle_screenings_total`: committed screenings by decision
+  (`ALLOW`, `REVIEW`, `BLOCK`).
+- `presettle_rule_hits_total`: committed screening rule hits by rule name.
+- `presettle_screening_duration_seconds`: screening execution duration,
+  including account lock waiting time but excluding the final transaction
+  commit and HTTP message parsing.
+
+Metrics do not include customer names, account numbers, payment IDs or
+client IDs as labels. Counters are in-memory and reset when the application
+restarts. A screening may trigger more than one rule.
+
+The Prometheus endpoint requires HTTP Basic authentication with a dedicated
+`prometheus` account. Access is denied when no monitoring password is
+configured.
+
+Generate a BCrypt password hash:
+
+```sh
+docker run --rm -it httpd:2.4-alpine htpasswd -nBC 10 prometheus
+```
+
+On Windows Git Bash, prefix the command with `winpty` if necessary.
+
+Add the generated hash, without the `prometheus:` prefix, to the
+git-ignored `.env` file:
+
+```dotenv
+PRESETTLE_METRICS_PASSWORD='{bcrypt}<bcrypt-hash>'
+```
+
+Restart the application:
+
+```sh
+docker compose up -d --build app
+```
+
+Retrieve the metrics using the monitoring password:
+
+```sh
+curl -fsS -u prometheus http://localhost:8080/actuator/prometheus
+```
+
+Outside a local demo, use HTTPS and restrict the metrics endpoint to
+trusted monitoring networks. Never commit credentials or `.env` files.
+
 ### Rules
 The default rules are in [rules.yml](backend/src/main/resources/rules.yml). To change them, write your own
 file and point `PRESETTLE_RULES_FILE` at it; rules are read at startup.

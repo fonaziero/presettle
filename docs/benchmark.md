@@ -5,6 +5,32 @@ How long `POST /v1/screenings` takes at a constant arrival rate, measured with
 the debtor account lock, the rule queries, the inserts (and a review case for `REVIEW` decisions) and
 the commit.
 
+## Prometheus metrics overhead
+
+Measured on 2026-12-31 using the existing k6 benchmark at
+50 screenings/s for 60 seconds after a 30-second warm-up.
+
+Environment: Windows 11, Docker Desktop 29.1.3, 16 CPUs and
+approximately 3.67 GiB of memory available to Docker.
+
+The baseline used commit `3d0a934`. Each run used a fresh
+benchmark database. No external Prometheus scraper was running.
+
+| Configuration | Requests | Failed | Dropped | p50 | p90 | p99 | Max |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline 1 | 3000 | 0 | 0 | 5.3 ms | 9.1 ms | 21.6 ms | 100.4 ms |
+| Baseline 2 | 3001 | 0 | 0 | 6.0 ms | 10.7 ms | 22.9 ms | 46.5 ms |
+| Metrics enabled 1 | 2949 | 0 | 52 | 11.4 ms | 861.6 ms | 2567.7 ms | 2985.7 ms |
+| Metrics enabled 2 | 3000 | 0 | 0 | 8.6 ms | 18.9 ms | 36.6 ms | 61.0 ms |
+
+The metrics-enabled runs showed higher median and tail latency.
+The first run also experienced substantial latency variation and
+dropped iterations, which were not reproduced in the second run.
+
+These measurements do not isolate the instrumentation overhead
+from environmental variability. Further controlled measurements
+are needed before drawing a definitive performance conclusion.
+
 ## Results
 
 Measured on 2026-12-20, one run per rate, 60 s each after a 30 s warm-up. The rates ran one after

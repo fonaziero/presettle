@@ -21,6 +21,7 @@ All notable changes to Presettle are recorded here. The format follows
   so they never count twice in the rules; the bare `Document` is still accepted
   ([ADR 0012](docs/adr/0012-business-application-header-envelope.md)).
 - The simulator sends every other message in an envelope.
+- Protected Prometheus metrics for screening decisions, rule hits and screening execution duration.
 
 ## [1.0.0] - 2026-12-21
 
